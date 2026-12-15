@@ -20,7 +20,7 @@ const WEEKDAYS  = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 
 // Emails dos funcionários (recebem repasse)
 // Junin saiu em 14/12/2026 (ativo = false) mas continua aqui para o repasse do histórico dele não zerar.
-const FUNCIONARIOS = ['juninduamassa7@gmail.com', 'kaioxavier50@gmail.com', 'carlos@gmail.com', 'kauanzinxl90@gmail.com'];
+const FUNCIONARIOS = ['juninduamassa7@gmail.com', 'kaioxavier50@gmail.com', 'barbeiro@gmail.com', 'kauanzinxl90@gmail.com'];
 
 // Percentual padrão de repasse
 const REPASSE_PADRAO = { semana: 0.5, domingo: 0.6 };
@@ -40,6 +40,10 @@ const REPASSE_REGRAS: Record<string, { desde: string; semana: number; domingo: n
 // A RLS no banco aplica as mesmas regras — esconder botões aqui é só conveniência.
 const isGerente = (b) => !!b?.gerente;
 const veTodos   = (b) => !!b?.admin || !!b?.gerente;
+// Desde 14/12/2026 cada barbeiro lança e edita os próprios cortes; o dono (admin) só lê os cortes.
+const lancaCortes = (b) => isGerente(b) || !b?.admin;
+// Vale (adiantamento): gerente e dono lançam já aprovado e decidem os pedidos dos barbeiros.
+const decideVale  = (b) => isGerente(b) || !!b?.admin;
 
 // Regra vigente = a de maior `desde` que já começou na data do atendimento.
 const getPctRepasse = (email: string, dateStr: string) => {
@@ -402,6 +406,7 @@ function ApptModal({ appt, onClose, onStatusChange, onDelete, readOnly = false, 
 function AgendaTab({ barber, barbeiros = [] }) {
   const isAdmin  = veTodos(barber);
   const podeEdit = isGerente(barber);
+  const podeEditar = (a) => podeEdit || (lancaCortes(barber) && a.barbeiro_id === barber.id);
   const days = Array.from({ length: 22 }, (_, i) => {
     const d = new Date(today); d.setDate(today.getDate() - 7 + i); return d;
   });
@@ -458,7 +463,7 @@ function AgendaTab({ barber, barbeiros = [] }) {
           onClose={() => setSelectedAppt(null)}
           onStatusChange={handleStatusChange}
           onDelete={(id) => setAgendamentos(prev => prev.filter(a => a.id !== id))}
-          readOnly={!podeEdit}
+          readOnly={!podeEditar(selectedAppt)}
           barberName={selectedAppt.barbeiro_id !== barber.id ? barberById(selectedAppt.barbeiro_id)?.nome : null}
         />
       )}
@@ -534,7 +539,8 @@ function BarberPicker({ barbeiros, value, onChange }) {
 
 // ─── Novo Agendamento ─────────────────────────────────────────────────────────
 function NovoAgendamentoTab({ barbeiros = [] }) {
-  const [barberId, setBarberId]       = useState(null);
+  const unico = barbeiros.length === 1 ? barbeiros[0].id : null; // barbeiro lançando para si
+  const [barberId, setBarberId]       = useState(unico);
   const barber = barbeiros.find(b => b.id === barberId);
   const [viewYear, setViewYear]       = useState(today.getFullYear());
   const [viewMonth, setViewMonth]     = useState(today.getMonth());
@@ -597,7 +603,7 @@ function NovoAgendamentoTab({ barbeiros = [] }) {
   };
 
   const handleNew = () => {
-    setBarberId(null); setSelDay(null); setSelTime(null); setSelServices([]);
+    setBarberId(unico); setSelDay(null); setSelTime(null); setSelServices([]);
     setClientName(''); setClientPhone(''); setDesconto(''); setDone(false); setSavedAppt(null);
   };
 
@@ -631,7 +637,7 @@ function NovoAgendamentoTab({ barbeiros = [] }) {
 
   return (
     <div>
-      <BarberPicker barbeiros={barbeiros} value={barberId} onChange={setBarberId} />
+      {!unico && <BarberPicker barbeiros={barbeiros} value={barberId} onChange={setBarberId} />}
 
       {/* Calendário */}
       <div className="card-block">
@@ -867,7 +873,7 @@ function FaturamentoTab({ barber }) {
 // Só adiantamento `aprovado` desconta do repasse. `barbeiros` só vem preenchido para admin/gerente.
 function FaturamentoScreen({ barber, barbeiros = [], onClose }) {
   const isAdmin   = veTodos(barber);
-  const gerente   = isGerente(barber);
+  const gerente   = decideVale(barber); // gerente ou dono: lança vale aprovado e decide pedidos
   const hojeStr   = toDateStr(today.getDate(), today.getMonth(), today.getFullYear());
   const [period, setPeriod]         = useState('dia');
   const [viewMonth, setViewMonth]   = useState({ y: today.getFullYear(), m: today.getMonth() }); // navegação do período "Mês"
@@ -976,7 +982,7 @@ function FaturamentoScreen({ barber, barbeiros = [], onClose }) {
   // Percentual em vigor hoje, para a legenda do card de repasse
   const pctHoje = selBarber ? getPctRepasse(selBarber.email, hojeStr) : REPASSE_PADRAO;
   const barberNome = (id) => barbeiros.find(b => b.id === id)?.nome ?? '—';
-  // No próprio Caixa quem corta cabelo pede (pendente); o gerente lança direto para os outros.
+  // No próprio Caixa quem corta cabelo pede (pendente); gerente/dono lançam direto (o dono também para si).
   // A conta de teste do Kaio é gerente e barbeiro ao mesmo tempo: no próprio Caixa ela pede, e aprova na Loja.
   const pedindo  = !!selBarber && selBarber.id === barber.id && !barber.admin;
   const lancando = gerente && !pedindo;
@@ -1086,7 +1092,7 @@ function FaturamentoScreen({ barber, barbeiros = [], onClose }) {
           <div style={{display:'flex',justifyContent:'center',padding:'3rem'}}><Spinner size={32}/></div>
         ) : !selBarber ? (
           <>
-            {/* ── Pedidos de adiantamento aguardando (gerente decide, dono só vê) ── */}
+            {/* ── Pedidos de adiantamento aguardando (gerente ou dono decide) ── */}
             {pendVis.length > 0 && (
               <div className="card-block" style={{borderColor:'rgba(245,158,11,0.4)'}}>
                 <div className="card-block-title">Pedidos de adiantamento</div>
@@ -1239,7 +1245,7 @@ function FaturamentoScreen({ barber, barbeiros = [], onClose }) {
 
                 {(lancando || (pedindo && sel.func)) && (
                   <div style={{marginTop:'1rem',paddingTop:'1rem',borderTop:'1px solid var(--border)'}}>
-                    <div className="field-label">{lancando ? `Lançar adiantamento para ${selBarber.nome}` : 'Pedir adiantamento ao gerente'}</div>
+                    <div className="field-label">{lancando ? `Lançar adiantamento para ${selBarber.nome}` : 'Pedir adiantamento'}</div>
                     <div style={{display:'flex',gap:'0.5rem',marginBottom:'0.6rem'}}>
                       <input className="field-input" type="number" inputMode="decimal" min="0" step="0.01" placeholder="Valor (R$)"
                         value={advValor} onChange={e => setAdvValor(e.target.value)} style={{flex:1}} />
@@ -1250,7 +1256,7 @@ function FaturamentoScreen({ barber, barbeiros = [], onClose }) {
                     <button className="btn-gold" onClick={addAdiantamento} disabled={advSaving || !advValor || (lancando && !advData)}>
                       {advSaving ? <><Spinner size={18} dark/> Salvando...</> : lancando ? '💸 Lançar adiantamento' : '📨 Enviar pedido'}
                     </button>
-                    {!lancando && <div style={{color:'var(--dim)',fontSize:'0.75rem',marginTop:'0.5rem',textAlign:'center'}}>Só é descontado depois que o gerente aprovar.</div>}
+                    {!lancando && <div style={{color:'var(--dim)',fontSize:'0.75rem',marginTop:'0.5rem',textAlign:'center'}}>Só é descontado depois que o Netto aprovar.</div>}
                   </div>
                 )}
               </div>
@@ -1283,8 +1289,9 @@ function FaturamentoScreen({ barber, barbeiros = [], onClose }) {
 
 // ─── Atendimento Avulso ───────────────────────────────────────────────────────
 function AvulsoTab({ barbeiros = [] }) {
+  const unico = barbeiros.length === 1 ? barbeiros[0].id : null; // barbeiro lançando para si
   const hojeStr = toDateStr(today.getDate(), today.getMonth(), today.getFullYear());
-  const [barberId, setBarberId]       = useState(null);
+  const [barberId, setBarberId]       = useState(unico);
   const [dataAtend, setDataAtend]     = useState(hojeStr); // gerente pode lançar um dia que já passou
   const [selServices, setSelServices] = useState([]);
   const [clientName, setClientName]   = useState('');
@@ -1349,7 +1356,7 @@ function AvulsoTab({ barbeiros = [] }) {
   };
 
   const handleNew = () => {
-    setBarberId(null); setDataAtend(hojeStr); setSelServices([]); setClientName(''); setClientPhone('');
+    setBarberId(unico); setDataAtend(hojeStr); setSelServices([]); setClientName(''); setClientPhone('');
     setDesconto(''); setDone(false); setSavedData(null);
   };
 
@@ -1384,7 +1391,7 @@ function AvulsoTab({ barbeiros = [] }) {
 
   return (
     <div>
-      <BarberPicker barbeiros={barbeiros} value={barberId} onChange={setBarberId} />
+      {!unico && <BarberPicker barbeiros={barbeiros} value={barberId} onChange={setBarberId} />}
 
       <div className="card-block">
         <div className="card-block-title">Data do atendimento</div>
@@ -1506,8 +1513,8 @@ function Dashboard({ barber, onLogout }) {
         <div className="greeting-name">Olá, {barber.nome} {barber.admin ? '👑' : gerente ? '📋' : '✂️'}</div>
         <div className="greeting-sub">{today.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div>
       </div>
-      {/* Só o gerente lança agendamentos e atendimentos; os demais só consultam a agenda. */}
-      {gerente && (
+      {/* Gerente lança para qualquer um; barbeiro lança para si; o dono só consulta a agenda. */}
+      {lancaCortes(barber) && (
         <div className="tabs">
           <button className={`tab-btn ${tab==='agenda'?'active':''}`}  onClick={()=>setTab('agenda')}>📅 Agenda</button>
           <button className={`tab-btn ${tab==='novo'?'active':''}`}    onClick={()=>setTab('novo')}>+ Novo</button>
@@ -1515,9 +1522,9 @@ function Dashboard({ barber, onLogout }) {
         </div>
       )}
       <div className="tab-content">
-        {!gerente || tab==='agenda' ? <AgendaTab barber={barber} barbeiros={ativos}/>
-          : tab==='novo' ? <NovoAgendamentoTab barbeiros={ativos}/>
-          : <AvulsoTab barbeiros={ativos}/>}
+        {!lancaCortes(barber) || tab==='agenda' ? <AgendaTab barber={barber} barbeiros={ativos}/>
+          : tab==='novo' ? <NovoAgendamentoTab barbeiros={gerente ? ativos : [barber]}/>
+          : <AvulsoTab barbeiros={gerente ? ativos : [barber]}/>}
       </div>
     </div>
   );
