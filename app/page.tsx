@@ -19,7 +19,8 @@ const MONTHS_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho'
 const WEEKDAYS  = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 
 // Emails dos funcionários (recebem repasse)
-const FUNCIONARIOS = ['juninduamassa7@gmail.com', 'kaioxavier50@gmail.com', 'carlos@gmail.com'];
+// Junin saiu em 14/12/2026 (ativo = false) mas continua aqui para o repasse do histórico dele não zerar.
+const FUNCIONARIOS = ['juninduamassa7@gmail.com', 'kaioxavier50@gmail.com', 'carlos@gmail.com', 'kauanzinxl90@gmail.com'];
 
 // Percentual padrão de repasse
 const REPASSE_PADRAO = { semana: 0.5, domingo: 0.6 };
@@ -947,7 +948,8 @@ function FaturamentoScreen({ barber, barbeiros = [], onClose }) {
   const sel       = selBarber ? calc(selBarber) : null;
 
   // Visão geral da loja (admin, "Todos")
-  const lista       = barbeiros.map(b => ({ b, ...calc(b) }));
+  // Desativado só aparece no período em que teve movimento.
+  const lista       = barbeiros.map(b => ({ b, ...calc(b) })).filter(x => x.b.ativo !== false || x.atend > 0 || x.advs.length > 0 || x.pend.length > 0);
   const lojaTotal   = lista.reduce((s, x) => s + x.faturado, 0);
   const lojaAtend   = lista.reduce((s, x) => s + x.atend, 0);
   const lojaRepasse = lista.reduce((s, x) => s + x.repasse, 0);
@@ -1479,12 +1481,15 @@ function Dashboard({ barber, onLogout }) {
     if (!todos) return;
     // Gerentes não cortam cabelo: ficam fora das listas (exceto a própria conta híbrida de teste).
     // Para o gerente, o dono (admin) também some — ele não lança nem acompanha os números do Netto.
-    supabase.from('barbeiros').select('id, nome, email, avatar, cor, gerente, admin').order('nome')
+    supabase.from('barbeiros').select('id, nome, email, avatar, cor, gerente, admin, ativo').order('nome')
       .then(({ data }) => setBarbeiros((data ?? []).filter(b =>
         (!b.gerente || (b.id === barber.id && FUNCIONARIOS.includes(b.email))) && !(gerente && b.admin))));
   }, [todos, barber.id, gerente]);
 
   const handleLogout = async () => { await supabase.auth.signOut(); onLogout(); };
+
+  // Desativados (ex.: Junin) saem da agenda e dos lançamentos; o Caixa recebe todos para não perder histórico.
+  const ativos = barbeiros.filter(b => b.ativo !== false);
 
   return (
     <div className="dash-wrap">
@@ -1510,9 +1515,9 @@ function Dashboard({ barber, onLogout }) {
         </div>
       )}
       <div className="tab-content">
-        {!gerente || tab==='agenda' ? <AgendaTab barber={barber} barbeiros={barbeiros}/>
-          : tab==='novo' ? <NovoAgendamentoTab barbeiros={barbeiros}/>
-          : <AvulsoTab barbeiros={barbeiros}/>}
+        {!gerente || tab==='agenda' ? <AgendaTab barber={barber} barbeiros={ativos}/>
+          : tab==='novo' ? <NovoAgendamentoTab barbeiros={ativos}/>
+          : <AvulsoTab barbeiros={ativos}/>}
       </div>
     </div>
   );

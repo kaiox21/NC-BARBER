@@ -75,7 +75,8 @@ Só entra no faturamento o que está `concluido`. A agenda mostra tudo que **nã
 Barbeiros funcionários recebem uma porcentagem; o resto fica com o dono.
 
 - Quem é funcionário: array `FUNCIONARIOS` de emails em `app/page.tsx:22`.
-- Quanto: `getRepasse` — **50%**, ou **60% aos domingos**, sobre `total`. Exceções com data de vigência em `REPASSE_REGRAS` (Junin: 55/65% de 24/08, **100%** desde 10/11/2026).
+- Quanto: `getRepasse` — **50%**, ou **60% aos domingos**, sobre `total`. Exceções com data de vigência em `REPASSE_REGRAS` (Junin: 55/65% de 24/08, **100%** desde 10/11/2026). Kauã (`kauanzinxl90@gmail.com`) entrou em 14/12/2026 no padrão.
+- **Barbeiro desativado** (`barbeiros.ativo = false`, login banido): Junin saiu em 14/12/2026. Não dá para apagar — `agendamentos` bloqueia o delete e o Caixa perderia o histórico. Ele continua em `FUNCIONARIOS`/`REPASSE_REGRAS` para o repasse passado não zerar; some da agenda/lançamentos e só aparece no Caixa em períodos com movimento.
 - O dia da semana vem da coluna `data` do atendimento, não da data de fechamento. Isso é intencional.
 
 **O repasse não é armazenado.** Não há coluna de repasse nem flag de funcionário em `agendamentos`. Tudo é derivado na renderização (`app/page.tsx:787` e `app/page.tsx:810`). Consequência prática: mudar `FUNCIONARIOS` ou `getRepasse` reescreve retroativamente o valor exibido de todo o histórico. Nunca sugira "migrar registros antigos" — não há nada para migrar.
