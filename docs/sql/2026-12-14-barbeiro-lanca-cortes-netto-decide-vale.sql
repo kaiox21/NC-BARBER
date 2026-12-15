@@ -3,22 +3,22 @@
 -- Idempotente.
 --
 --   • barbeiro (nem admin nem gerente): cria/edita/apaga agendamentos com barbeiro_id = ele mesmo.
---   • admin (dono): continua só lendo os cortes; passa a gerenciar adiantamentos (lançar, aprovar, recusar, excluir).
+--   • admin (dono): lança/edita os próprios cortes (lê os dos outros); passa a gerenciar adiantamentos (lançar, aprovar, recusar, excluir).
 --   • gerente: continua igual (hoje só a conta de teste do Kaio).
 
 -- 1. Cortes do próprio barbeiro ──────────────────────────────────────────────
 drop policy if exists "barbeiro gerencia os proprios agendamentos" on public.agendamentos;
 create policy "barbeiro gerencia os proprios agendamentos"
   on public.agendamentos for all to authenticated
-  using (barbeiro_id = auth.uid() and not public.is_admin())
-  with check (barbeiro_id = auth.uid() and not public.is_admin());
+  using (barbeiro_id = auth.uid())
+  with check (barbeiro_id = auth.uid());
 
 drop policy if exists "barbeiro gerencia os servicos dos proprios agendamentos" on public.agendamento_servicos;
 create policy "barbeiro gerencia os servicos dos proprios agendamentos"
   on public.agendamento_servicos for all to authenticated
-  using (not public.is_admin() and exists (
+  using (exists (
     select 1 from public.agendamentos a where a.id = agendamento_id and a.barbeiro_id = auth.uid()))
-  with check (not public.is_admin() and exists (
+  with check (exists (
     select 1 from public.agendamentos a where a.id = agendamento_id and a.barbeiro_id = auth.uid()));
 
 -- 2. Dono gerencia vales ─────────────────────────────────────────────────────

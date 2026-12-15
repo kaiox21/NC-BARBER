@@ -40,8 +40,8 @@ const REPASSE_REGRAS: Record<string, { desde: string; semana: number; domingo: n
 // A RLS no banco aplica as mesmas regras — esconder botões aqui é só conveniência.
 const isGerente = (b) => !!b?.gerente;
 const veTodos   = (b) => !!b?.admin || !!b?.gerente;
-// Desde 14/12/2026 cada barbeiro lança e edita os próprios cortes; o dono (admin) só lê os cortes.
-const lancaCortes = (b) => isGerente(b) || !b?.admin;
+// Desde 14/12/2026 todo mundo (barbeiros e o dono) lança e edita os próprios cortes; só o gerente lança para os outros.
+const lancaCortes = (b) => !!b;
 // Vale (adiantamento): gerente e dono lançam já aprovado e decidem os pedidos dos barbeiros.
 const decideVale  = (b) => isGerente(b) || !!b?.admin;
 
@@ -1513,7 +1513,7 @@ function Dashboard({ barber, onLogout }) {
         <div className="greeting-name">Olá, {barber.nome} {barber.admin ? '👑' : gerente ? '📋' : '✂️'}</div>
         <div className="greeting-sub">{today.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div>
       </div>
-      {/* Gerente lança para qualquer um; barbeiro lança para si; o dono só consulta a agenda. */}
+      {/* Gerente lança para qualquer um; barbeiro e dono lançam para si. */}
       {lancaCortes(barber) && (
         <div className="tabs">
           <button className={`tab-btn ${tab==='agenda'?'active':''}`}  onClick={()=>setTab('agenda')}>📅 Agenda</button>
