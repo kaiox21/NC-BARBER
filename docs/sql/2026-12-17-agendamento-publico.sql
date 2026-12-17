@@ -41,7 +41,7 @@ $$;
 
 create or replace function public.agendar_publico(
   p_barbeiro uuid, p_data date, p_horario time, p_servicos bigint[], p_nome text, p_fone text
-) returns uuid
+) returns int
 language plpgsql security definer set search_path = public as $$
 declare
   agora   timestamp := now() at time zone 'America/Sao_Paulo';
@@ -51,7 +51,7 @@ declare
   v_total numeric;
   v_qtd   int;
   v_fim   time;
-  v_id    uuid;
+  v_id    int;
 begin
   -- dados do cliente
   if length(v_nome) < 2 or length(v_nome) > 60 then raise exception 'NOME_INVALIDO'; end if;
