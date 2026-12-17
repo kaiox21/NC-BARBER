@@ -20,7 +20,7 @@ const WEEKDAYS  = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 
 // Emails dos funcionários (recebem repasse)
 // Junin saiu em 14/12/2026 (ativo = false) mas continua aqui para o repasse do histórico dele não zerar.
-const FUNCIONARIOS = ['juninduamassa7@gmail.com', 'kaioxavier50@gmail.com', 'barbeiro@gmail.com', 'kauanzinxl90@gmail.com'];
+const FUNCIONARIOS = ['juninduamassa7@gmail.com', 'kaioxavier50@gmail.com', 'barbeiro@gmail.com', 'kauanzinxl90@gmail.com', 'gc399483@gmail.com'];
 
 // Percentual padrão de repasse
 const REPASSE_PADRAO = { semana: 0.5, domingo: 0.6 };
