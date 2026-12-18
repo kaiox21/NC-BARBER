@@ -72,6 +72,8 @@ adiantamentos         id, barbeiro_id, data, valor, descricao, criado_por
 
 Só entra no faturamento o que está `concluido`. A agenda mostra tudo que **não** está `cancelado`.
 
+**Agendamento público (desde 18/12/2026).** `app/agendar/page.tsx` (rota `/agendar`) é a única outra página: o cliente, sem login, escolhe barbeiro → monta o combo (um corte + adicionais; corte = nome com "corte"/"degrad") → dia e hora → nome e WhatsApp. Tempo e valor = soma de `servicos.duracao`/`preco`. A página **não acessa tabelas**: só chama as funções `security definer` `agenda_publica_barbeiros`, `agenda_publica_servicos`, `horarios_ocupados` e `agendar_publico` (SQL em [`docs/sql/2026-12-17-agendamento-publico.sql`](docs/sql/2026-12-17-agendamento-publico.sql)). `agendar_publico` revalida tudo no banco (expediente 08–12h e 13–20h30, passo de 15 min, até 30 dias, máx. 1 por telefone no dia e 3 futuros) e usa `pg_advisory_xact_lock` por barbeiro+dia, então dois clientes não pegam o mesmo horário. O expediente está duplicado na página (`TURNOS`) e na função — mude os dois juntos. Durações acertadas em 17/12 para corte 30, corte+barba 45, corte+barba+sobrancelha+pigmentação 60.
+
 ## Regra de negócio: repasse
 
 Barbeiros funcionários recebem uma porcentagem; o resto fica com o dono.
