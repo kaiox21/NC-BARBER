@@ -18,7 +18,7 @@ returns table (id uuid, nome text, avatar text, cor text)
 language sql stable security definer set search_path = public as $$
   select b.id, b.nome, b.avatar, b.cor
   from barbeiros b
-  where b.ativo and not coalesce(b.gerente, false)
+  where b.ativo and b.agenda_publica and not coalesce(b.gerente, false)
   order by b.admin desc, b.nome;
 $$;
 
@@ -58,7 +58,7 @@ begin
   if length(v_fone) not between 10 and 13 then raise exception 'FONE_INVALIDO'; end if;
 
   -- barbeiro
-  if not exists (select 1 from barbeiros where id = p_barbeiro and ativo and not coalesce(gerente, false)) then
+  if not exists (select 1 from barbeiros where id = p_barbeiro and ativo and agenda_publica and not coalesce(gerente, false)) then
     raise exception 'BARBEIRO_INVALIDO';
   end if;
 
@@ -122,3 +122,9 @@ grant execute on function public.agenda_publica_barbeiros()                     
 grant execute on function public.agenda_publica_servicos()                                 to anon, authenticated;
 grant execute on function public.horarios_ocupados(uuid, date)                             to anon, authenticated;
 grant execute on function public.agendar_publico(uuid, date, time, bigint[], text, text)   to anon, authenticated;
+
+-- 18/12/2026: quem aparece na página. Barbeiro com agenda_publica = false some da lista
+-- e agendar_publico recusa (BARBEIRO_INVALIDO). Continua normal no app.
+-- (as duas funções acima já estão com esse filtro; rode o alter table antes delas num banco novo)
+alter table public.barbeiros add column if not exists agenda_publica boolean not null default true;
+update public.barbeiros set agenda_publica = false where email = 'barbeiro@gmail.com';
